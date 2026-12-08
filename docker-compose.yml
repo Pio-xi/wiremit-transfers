@@ -1,0 +1,34 @@
+name: wiremit-transfers
+
+x-runtime: &runtime
+  build: .
+  image: wiremit-transfers:local
+  environment:
+    DATABASE_PATH: "${DATABASE_PATH:-/var/lib/wiremit/transfers.sqlite3}"
+  volumes:
+    - transfers-data:/var/lib/wiremit
+
+services:
+  db-init:
+    <<: *runtime
+    command: ["python", "-m", "database", "init"]
+
+  api:
+    <<: *runtime
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  transfers-data:
